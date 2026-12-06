@@ -60,7 +60,11 @@ jobs:
           cd dist
           tar czf "../${name}.tar.gz" telegraf build-tags.txt
 
+      # setup-go pins Telegraf's Go version with GOTOOLCHAIN=local; let this
+      # install fetch the newer toolchain nfpm needs. Telegraf's build is unaffected.
       - name: Install nfpm
+        env:
+          GOTOOLCHAIN: auto
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 
       # Tag v1.40.4-2 -> 1.40.4-2; any other build -> 1.40.4-0~ci<run>.
