@@ -60,10 +60,40 @@ jobs:
           cd dist
           tar czf "../${name}.tar.gz" telegraf build-tags.txt
 
+      # setup-go pins Telegraf's Go version with GOTOOLCHAIN=local; let this
+      # install fetch the newer toolchain nfpm needs. Telegraf's build is unaffected.
+      - name: Install nfpm
+        env:
+          GOTOOLCHAIN: auto
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+
+      # Tag v1.40.4-2 -> 1.40.4-2; any other build -> 1.40.4-0~ci<run>.
+      - name: Build .deb
+        run: |
+          version="${{ steps.ver.outputs.version }}"
+          if [[ "$GITHUB_REF" == refs/tags/v*-* ]]; then
+            release="${GITHUB_REF_NAME##*-}"
+          else
+            release="0~ci${GITHUB_RUN_NUMBER}"
+          fi
+          VERSION="${version#v}" RELEASE="$release" ARCH="${{ matrix.goarch }}" \
+            "$(go env GOPATH)/bin/nfpm" package -f packaging/nfpm.yaml -p deb -t .
+
+      - name: Test .deb installs
+        run: |
+          sudo apt-get install -y ./telegraf-minimal_*.deb
+          dpkg -L telegraf-minimal
+          sudo visudo -cf /etc/sudoers.d/telegraf
+          /usr/bin/telegraf --version
+          /usr/bin/telegraf config check --config-directory /etc/telegraf/telegraf.d
+          systemctl is-enabled telegraf
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.goos }}-${{ matrix.goarch }}
-          path: telegraf-*-${{ matrix.goos }}-${{ matrix.goarch }}.*
+          path: |
+            telegraf-*-${{ matrix.goos }}-${{ matrix.goarch }}.*
+            telegraf-minimal_*_${{ matrix.goarch }}.deb
           if-no-files-found: error
 
   release:

@@ -1,0 +1,6 @@
+# Environment for the telegraf service: fills ${VAR} references in
+# /etc/telegraf/telegraf.d/*.conf. Fill in, then: systemctl start telegraf
+SPLUNK_URL=
+SPLUNK_TOKEN=
+# Extra command-line flags, e.g. --debug
+TELEGRAF_OPTS=

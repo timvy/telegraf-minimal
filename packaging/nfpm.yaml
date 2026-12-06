@@ -1,0 +1,54 @@
+# nfpm config for the minimal Telegraf .deb. Run from the repo root:
+#   VERSION=1.40.4 RELEASE=1 ARCH=amd64 nfpm package -f packaging/nfpm.yaml -p deb -t .
+name: telegraf-minimal
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: none
+release: ${RELEASE}
+section: admin
+priority: optional
+maintainer: timvy <timvy@users.noreply.github.com>
+description: |
+  Telegraf built with only the plugins used in this repo's configs.
+homepage: https://github.com/timvy/telegraf-minimal
+license: MIT
+
+# Same file paths as the upstream telegraf package, so only one can be installed.
+provides: [telegraf]
+conflicts: [telegraf]
+replaces: [telegraf]
+
+# inputs.sensors and inputs.smartctl fail on Init without these binaries;
+# sudo is for smartctl's use_sudo (see packaging/sudoers).
+depends:
+  - lm-sensors
+  - smartmontools
+  - sudo
+
+contents:
+  - src: dist/telegraf
+    dst: /usr/bin/telegraf
+    file_info: { mode: 0755 }
+  # Every config in configs/ (** also matches sub-directories), as built and checked
+  # in CI. Local edits on the host survive upgrades (noreplace).
+  - src: configs/**.conf
+    dst: /etc/telegraf/telegraf.d/
+    type: config|noreplace
+  # Environment for ${VAR} references in the configs (SPLUNK_URL, ...).
+  - src: packaging/telegraf.default
+    dst: /etc/default/telegraf
+    type: config|noreplace
+    file_info: { mode: 0600 }
+  - src: packaging/sudoers
+    dst: /etc/sudoers.d/telegraf
+    file_info: { mode: 0440 }
+  - src: packaging/telegraf.service
+    dst: /lib/systemd/system/telegraf.service
+  - src: dist/build-tags.txt
+    dst: /usr/share/doc/telegraf-minimal/build-tags.txt
+
+scripts:
+  postinstall: packaging/scripts/postinstall.sh
+  preremove: packaging/scripts/preremove.sh
+  postremove: packaging/scripts/postremove.sh
