@@ -1,0 +1,6 @@
+# Extra build tags to always include, one per line (<category>.<name>).
+# For plugins custom_builder can't see in configs/, e.g. parsers or
+# serializers chosen at runtime, or plugins in configs kept elsewhere.
+#
+# parsers.json_v2
+# serializers.json

@@ -1,0 +1,86 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux,   goarch: amd64 }
+          - { goos: linux,   goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read Telegraf version
+        id: ver
+        run: echo "version=$(tr -d '[:space:]' < .telegraf-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Telegraf ${{ steps.ver.outputs.version }}
+        uses: actions/checkout@v5
+        with:
+          repository: influxdata/telegraf
+          ref: ${{ steps.ver.outputs.version }}
+          path: telegraf
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: telegraf/go.mod
+          cache-dependency-path: telegraf/go.sum
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: scripts/build.sh telegraf dist
+
+      - name: Check configs load with this binary
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: scripts/check.sh dist/telegraf
+
+      - name: Package
+        run: |
+          name="telegraf-${{ steps.ver.outputs.version }}-${{ matrix.goos }}-${{ matrix.goarch }}"
+          cd dist
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            zip "../${name}.zip" telegraf.exe build-tags.txt
+          else
+            tar czf "../${name}.tar.gz" telegraf build-tags.txt
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.goos }}-${{ matrix.goarch }}
+          path: telegraf-*-${{ matrix.goos }}-${{ matrix.goarch }}.*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
