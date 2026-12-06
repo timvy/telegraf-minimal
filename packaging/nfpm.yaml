@@ -30,9 +30,9 @@ contents:
   - src: dist/telegraf
     dst: /usr/bin/telegraf
     file_info: { mode: 0755 }
-  # Every config in configs/, sub-directories included, as built and checked
+  # Every config in configs/ (** also matches sub-directories), as built and checked
   # in CI. Local edits on the host survive upgrades (noreplace).
-  - src: configs/**/*.conf
+  - src: configs/**.conf
     dst: /etc/telegraf/telegraf.d/
     type: config|noreplace
   # Environment for ${VAR} references in the configs (SPLUNK_URL, ...).
