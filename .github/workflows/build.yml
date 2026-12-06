@@ -12,14 +12,13 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { goos: linux,   goarch: amd64 }
-          - { goos: linux,   goarch: arm64 }
-          - { goos: windows, goarch: amd64 }
+          - { goos: linux, goarch: amd64, runner: ubuntu-latest }
+          - { goos: linux, goarch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v5
 
@@ -45,19 +44,21 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: scripts/build.sh telegraf dist
 
+      # inputs.sensors and inputs.smartctl look up their binaries on Init,
+      # so `config check` fails unless they are installed on the runner.
+      - name: Install lm-sensors and smartmontools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lm-sensors smartmontools
+
       - name: Check configs load with this binary
-        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: scripts/check.sh dist/telegraf
 
       - name: Package
         run: |
           name="telegraf-${{ steps.ver.outputs.version }}-${{ matrix.goos }}-${{ matrix.goarch }}"
           cd dist
-          if [ "${{ matrix.goos }}" = "windows" ]; then
-            zip "../${name}.zip" telegraf.exe build-tags.txt
-          else
-            tar czf "../${name}.tar.gz" telegraf build-tags.txt
-          fi
+          tar czf "../${name}.tar.gz" telegraf build-tags.txt
 
       - uses: actions/upload-artifact@v4
         with:
