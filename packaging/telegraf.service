@@ -1,0 +1,20 @@
+[Unit]
+Description=Telegraf (minimal build)
+Documentation=https://github.com/timvy/telegraf-minimal
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=telegraf
+EnvironmentFile=-/etc/default/telegraf
+ExecStart=/usr/bin/telegraf --config-directory /etc/telegraf/telegraf.d $TELEGRAF_OPTS
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartForceExitStatus=SIGPIPE
+KillMode=mixed
+LimitMEMLOCK=8M:8M
+
+[Install]
+WantedBy=multi-user.target
