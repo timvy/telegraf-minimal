@@ -1,3 +1,2 @@
 # inputs.smartctl with use_sudo = true runs "sudo -n smartctl ..."
-Defaults:telegraf !requiretty, !syslog
 telegraf ALL=(root) NOPASSWD: /usr/sbin/smartctl
